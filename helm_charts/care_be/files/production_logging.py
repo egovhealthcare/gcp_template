@@ -35,3 +35,11 @@ for logger_config in LOGGING.get("loggers", {}).values():
         and "console_error" not in handlers
     ):
         logger_config["handlers"] = [*handlers, "console_error"]
+
+# DRF token auth is only needed for the DICOM stack. CARE_RADIOLOGY_DCM4CHEE_DICOMWEB_BASEURL
+# is set by deploy/locals.tf only when enable_dicom is true, so use it as the signal and
+# append to production's auth classes instead of redefining them.
+_TOKEN_AUTH = "rest_framework.authentication.TokenAuthentication"
+_auth_classes = REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"]  # noqa: F405
+if env("CARE_RADIOLOGY_DCM4CHEE_DICOMWEB_BASEURL", default="") and _TOKEN_AUTH not in _auth_classes:  # noqa: F405
+    REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = (*_auth_classes, _TOKEN_AUTH)  # noqa: F405
