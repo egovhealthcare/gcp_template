@@ -106,6 +106,7 @@ Boolean variables control optional infrastructure with `count` or `for_each`:
 | `enable_jumphost` | Debian jumphost VM (**defaults to `true`**; creates a public-IP VM with `0.0.0.0/0` SSH and `prevent_destroy`) |
 | `enable_scribe` | Vertex AI scribe service account and exported key |
 | `enable_local_cors` | Adds `http://localhost:4000` to the backend CORS allowlist |
+| `enable_celery_flower` | Celery Flower deployment, internal-only ClusterIP Service and a Managed Prometheus `PodMonitoring` on `/metrics` in the `care_be` chart, plus a `google_monitoring_dashboard` of Flower's worker/task metrics in `deploy/celery-flower-monitoring.tf` (defaults to `false`). Replicas, port and resources are fixed in the chart, not exposed as tfvars |
 
 ### reCAPTCHA
 
@@ -137,6 +138,10 @@ Local charts: `gateway`, `redis`, `metabase`, `care_be`, `care_fe`, `dcm4chee`, 
 Additionally, `cert-manager` (`v1.19.4` from `https://charts.jetstack.io`) is installed as a hard dependency for TLS and Gateway API integration. The Gateway Helm release depends on cert-manager being ready.
 
 `care_metrics_exporter` uses Google Managed Service for Prometheus. Its chart creates a native `monitoring.googleapis.com/v1` `PodMonitoring`; do not replace it with a Prometheus Operator `ServiceMonitor`. The exporter receives only `CELERY_BROKER_URL` from the CARE backend Secret.
+
+### Logging (data residency)
+
+`infra/logging.tf` keeps logs in India by repointing the built-in `_Default` sink (adopted with an `import` block) to a CMEK-encrypted log bucket in `var.region`, encrypted with `logs-key` from `KMS/`. Every non-audit log (GKE, Cloud SQL, load balancer, Cloud Armor, VPC flow logs) lands there. The `_Required` bucket (Admin Activity / System Event audit logs) stays in `global`; GCP does not allow changing it. Load balancer request logging is enabled at 100% in each chart's `GCPBackendPolicy`. `sampleRate` is an integer out of 1,000,000, not a fraction.
 
 ### External TLS Certificates
 
@@ -193,7 +198,7 @@ Pod annotations include checksums computed from secret and config data (`sha256(
 
 ### Helm Charts
 
-Charts are located under `helm_charts/`. Refer to [.github/instructions/helm.instructions.md](.github/instructions/helm.instructions.md) for detailed conventions. All charts share an identical `_helpers.tpl` pattern for naming, labels, and service account helpers.
+Charts are located under `helm_charts/`. Refer to [.github/instructions/helm.instructions.md](.github/instructions/helm.instructions.md) for detailed conventions. All charts share an identical `_helpers.tpl` pattern for naming, labels, and service account helpers. `care_be` also defines `care-be.image` and `care-be.envBlocks`, which every backend workload (API, worker, beat, Flower, migration job) uses. Put image or env/envFrom changes there instead of in individual templates.
 
 ## Infrastructure Components
 

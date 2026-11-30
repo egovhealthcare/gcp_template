@@ -226,6 +226,12 @@ variable "enable_local_cors" {
   default     = false
 }
 
+variable "enable_celery_flower" {
+  description = "Enable the Celery Flower monitoring deployment and its internal-only Service in the CARE backend chart"
+  type        = bool
+  default     = false
+}
+
 variable "enable_jumphost" {
   description = "Enable jumphost VM and related resources"
   type        = bool
@@ -268,7 +274,7 @@ variable "helm_config" {
     })
     metabase = optional(object({
       repository    = optional(string, "metabase/metabase")
-      tag           = optional(string, "v0.63.13")
+      tag           = optional(string, "v0.64.6.3") # Metabase 64 LTS: bump to the release that v0.64-lts points to on Docker Hub
       replica_count = optional(number, 1)
       resources     = optional(any)
     }), {})
@@ -290,12 +296,12 @@ variable "helm_config" {
   validation {
     condition = alltrue([
       for component, image in var.helm_config.dcm4chee :
-      contains(["ldap", "arc", "ohif", "nginx", "migration"], component) && alltrue([
+      contains(["ldap", "arc", "ohif", "migration"], component) && alltrue([
         for field, value in image :
         contains(["repository", "tag"], field) && try(trimspace(value) != "", false)
       ])
     ])
-    error_message = "DICOM overrides must use ldap, arc, ohif, nginx, or migration, with only non-empty repository and tag fields."
+    error_message = "DICOM overrides must use ldap, arc, ohif, or migration, with only non-empty repository and tag fields."
   }
 
   validation {

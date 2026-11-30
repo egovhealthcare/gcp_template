@@ -65,6 +65,7 @@ enable_cloud_armor    = true
 enable_github_wif     = false
 enable_scribe         = false
 enable_jumphost       = true
+enable_celery_flower  = false
 enable_recaptcha      = false
 
 # reCAPTCHA. The key is always provisioned by infra/; enable_recaptcha only controls
@@ -127,7 +128,7 @@ helm_config = {
   }
   metabase = {
     repository    = "metabase/metabase"
-    tag           = "v0.63.13"
+    tag           = "v0.64.6.3"
     replica_count = 1
     resources = {
       requests = { cpu = "50m", memory = "2Gi" }
