@@ -151,7 +151,7 @@ helm_config = {
   }
   # Override only the DICOM images that differ from the chart defaults.
   # dcm4chee = {
-  #   ohif      = { repository = "registry.example.org/ohif/app", tag = "v3.9.3" }
+  #   ohif      = { repository = "ghcr.io/egovhealthcare/radiology-ohif", tag = "v3.14.2" }
   #   migration = { tag = "17.1-alpine" }
   # }
 }
