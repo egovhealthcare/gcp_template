@@ -27,7 +27,12 @@ locals {
   chart_hashes = {
     for name in ["gateway", "redis", "metabase", "care_be", "care_fe", "dcm4chee", "care_metrics_exporter"] :
     name => sha1(join("", [
-      for f in sort(fileset("${path.module}/../helm_charts/${name}", "**")) :
+      # Skip dotfiles/dot-dirs (.terragrunt-source-manifest, .DS_Store, .*.swp)
+      # so the hash only depends on tracked chart files; keep .helmignore.
+      for f in sort([
+        for p in fileset("${path.module}/../helm_charts/${name}", "**") : p
+        if p == ".helmignore" || !can(regex("(^|/)\\.", p))
+      ]) :
       filesha1("${path.module}/../helm_charts/${name}/${f}")
     ]))
   }

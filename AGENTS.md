@@ -195,6 +195,7 @@ helm_config = {
 ### Checksum-Based Pod Restarts
 
 Pod annotations include checksums computed from secret and config data (`sha256(jsonencode(...))`). When secret or config map values change, the checksum changes, triggering a rolling restart without manual intervention.
+Chart hashes (`local.chart_hashes`) skip dotfiles and dot-directories except `.helmignore`, so `.terragrunt-source-manifest`, `.DS_Store` and editor swap files never change the `chartHash` annotation between machines or runners.
 
 ### Helm Charts
 
