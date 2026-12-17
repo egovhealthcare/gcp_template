@@ -3,7 +3,7 @@ resource "google_service_account" "medispeak" {
   count = var.enable_medispeak ? 1 : 0
 
   project      = var.project_id
-  account_id   = "medispeak"
+  account_id   = "medispeak-${var.environment}"
   display_name = "medispeak (${var.environment})"
   description  = "medispeak/backend: its own Active Storage bucket and Vertex AI (ASR, structuring, OCR)"
 }

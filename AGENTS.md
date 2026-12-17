@@ -107,7 +107,7 @@ Boolean variables control optional infrastructure with `count` or `for_each`:
 | `enable_scribe` | Vertex AI scribe service account and exported key |
 | `enable_local_cors` | Adds `http://localhost:4000` to the backend CORS allowlist |
 | `enable_celery_flower` | Celery Flower deployment, internal-only ClusterIP Service and a Managed Prometheus `PodMonitoring` on `/metrics` in the `care_be` chart, plus a `google_monitoring_dashboard` of Flower's worker/task metrics in `deploy/celery-flower-monitoring.tf` (defaults to `false`). Replicas, port and resources are fixed in the chart, not exposed as tfvars |
-| `enable_medispeak` | medispeak/backend scribe API: CMEK bucket in `infra/gcs.tf`, a dedicated `medispeak` SA in `infra/medispeak-sa.tf` (objectUser on the medispeak bucket only + `aiplatform.user`; its HMAC key is the `MINIO_*` storage creds and its JSON key is `VERTEX_AI_CREDENTIALS`, with `VERTEX_AI_PROJECT`/`VERTEX_AI_LOCATION` = project/region), `medispeak-secret` and the `medispeak` chart (Rails web, which runs `db:prepare` on start through the image entrypoint, + Solid Queue worker; an optional `migrationJob` hook is off by default, like `care_be`) in `deploy/`. Its 4 databases, user, `medispeak-key` and secrets are created for every environment regardless of the flag. Full dependency map: [docs/medispeak.md](docs/medispeak.md) |
+| `enable_medispeak` | medispeak/backend scribe API: CMEK bucket in `infra/gcs.tf`, a dedicated `medispeak-<env>` SA in `infra/medispeak-sa.tf` (objectUser on the medispeak bucket only + `aiplatform.user`; its HMAC key is the `MINIO_*` storage creds and its JSON key is `VERTEX_AI_CREDENTIALS`, with `VERTEX_AI_PROJECT`/`VERTEX_AI_LOCATION` = project/region), `medispeak-secret` and the `medispeak` chart (Rails web, which runs `db:prepare` on start through the image entrypoint, + Solid Queue worker; an optional `migrationJob` hook is off by default, like `care_be`) in `deploy/`. Its 4 databases, user, `medispeak-key` and secrets are created for every environment regardless of the flag. Full dependency map: [docs/medispeak.md](docs/medispeak.md) |
 
 ### reCAPTCHA
 
@@ -225,7 +225,7 @@ Three secret maps in `deploy/locals.tf`:
 - `secret_data` — CARE backend (DB creds, GCS keys, Redis URL, Django secrets, JWKS) + `var.additional_secrets` + reCAPTCHA keys when `enable_recaptcha`
 - `metabase_secret_data` — Metabase DB connection + encryption key
 - `dicom_secret_data` — DICOM DB + LDAP + GCS (conditional on `enable_dicom`)
-- `medispeak_secret_data` — medispeak DB URLs (primary/cache/queue/cable), `SECRET_KEY_BASE`, AR encryption keys, `SEED_ADMIN_PASSWORD` (the email, `SEED_ADMIN_EMAIL`, is set by hand in `medispeak_additional_secrets`), the `medispeak` SA's HMAC key and JSON key (`VERTEX_AI_CREDENTIALS`) + `var.medispeak_additional_secrets` (conditional on `enable_medispeak`). Non-secret config is `medispeak_config_data`, rendered into the chart ConfigMap
+- `medispeak_secret_data` — medispeak DB URLs (primary/cache/queue/cable), `SECRET_KEY_BASE`, AR encryption keys, `SEED_ADMIN_PASSWORD` (the email, `SEED_ADMIN_EMAIL`, is set by hand in `medispeak_additional_secrets`), the `medispeak-<env>` SA's HMAC key and JSON key (`VERTEX_AI_CREDENTIALS`) + `var.medispeak_additional_secrets` (conditional on `enable_medispeak`). Non-secret config is `medispeak_config_data`, rendered into the chart ConfigMap
 
 The deploy module also generates `random_password.ldap_admin_password` for the dcm4chee LDAP stack.
 
