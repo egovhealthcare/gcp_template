@@ -22,6 +22,12 @@ locals {
   writer_sa_email      = module.service_accounts.email
   #middleware_sa_email  = module.middleware_archive_service_accounts.email
 
+  # medispeak/backend
+  medispeak_bucket_name   = "${var.org}-${var.environment}-${var.app}-medispeak"
+  medispeak_kms_key_id    = "projects/${var.project_id}/locations/${var.region}/keyRings/${var.org}-${var.app}-${var.environment}-keyring/cryptoKeys/medispeak-key"
+  medispeak_database_name = "medispeak_${var.environment}"
+  medispeak_database_user = "medispeak_${var.environment}_user"
+
   cluster_name = coalesce(var.cluster_name, "${var.org}-${var.app}-${var.environment}")
 
   # Network resource name resolution (legacy name support)

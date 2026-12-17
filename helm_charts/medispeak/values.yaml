@@ -1,0 +1,179 @@
+# Default values for medispeak (medispeak/backend, Rails 8)
+# Cloud provider (gcp, aws, azure, etc.)
+global:
+  cloudProvider: null
+  backendPolicy:
+    enabled: false
+    securityPolicy: ""
+  httpRoute:
+    enabled: false
+  gateway:
+    name: ""
+
+# Rails web: Puma behind Thruster.
+web:
+  replicaCount: 1
+  terminationGracePeriodSeconds: 60
+  strategy:
+    type: RollingUpdate
+  # Empty runs the image CMD, whose entrypoint runs db:prepare before Puma (like care_be).
+  args: []
+  service:
+    type: ClusterIP
+    # Thruster's HTTP_PORT (configMap.data). 80 is not bindable as uid 1000.
+    port: 8080
+    targetPort: 8080
+    annotations: {}
+  # Sized from DigitalOcean production usage; no CPU limit so boot isn't throttled.
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      cpu: 100m
+      memory: 512Mi
+  # db:prepare runs before Puma, hence the initial delay.
+  livenessProbe:
+    enabled: true
+    httpGet:
+      path: /up
+      port: http
+    initialDelaySeconds: 60
+    periodSeconds: 15
+    timeoutSeconds: 5
+    failureThreshold: 5
+  readinessProbe:
+    enabled: true
+    httpGet:
+      path: /up
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  podAnnotations: {}
+  tolerations: []
+  affinity: {}
+  nodeSelector: {}
+
+# Solid Queue supervisor; restarts on first install until web has loaded the queue schema.
+jobs:
+  enabled: true
+  replicaCount: 1
+  terminationGracePeriodSeconds: 60
+  strategy:
+    type: RollingUpdate
+  args:
+    - bin/jobs
+  podAnnotations: {}
+  # Workers use ~1 GB on DigitalOcean production, so a 1Gi limit would OOM. No CPU limit.
+  resources:
+    limits:
+      memory: 1536Mi
+    requests:
+      cpu: 100m
+      memory: 1Gi
+  tolerations: []
+  affinity: {}
+  nodeSelector: {}
+
+# Off by default: the web pod migrates on start.
+migrationJob:
+  enabled: false
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400  # Keep completed job for 24 hours
+  args:
+    - ./bin/rails
+    - db:prepare
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+
+# Container registry configuration (Zot)
+registry:
+  enabled: false
+  host: "zot"
+  port: "5000"  # Leave empty for default port, or specify port number
+
+image:
+  # Upstream publishes no image; build one from medispeak/backend's Dockerfile.
+  repository: ""
+  pullPolicy: IfNotPresent
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+  # The app calls no Kubernetes API.
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+
+# Matches the image's non-root rails user (uid/gid 1000).
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  # Rails writes tmp/, log/ and storage/ inside /rails.
+  readOnlyRootFilesystem: false
+
+# Environment variables (non-sensitive)
+env: []
+
+# Environment variables from ConfigMap
+envFromConfigMap: []
+
+# Environment variables from Secret (deploy/secrets.tf: medispeak-secret)
+envFromSecret: []
+
+# ConfigMap data (deploy/locals.tf: medispeak_config_data)
+configMap:
+  enabled: true
+  # Merged with Terraform's data. Thruster serves here; Puma stays on 3000.
+  data:
+    HTTP_PORT: "8080"
+
+# Unused by default: secrets come from the Terraform-managed medispeak-secret.
+secret:
+  enabled: false
+  data: {}
+
+# Enabled only when using GCP and Cloud Armor for backend security
+backendPolicy:
+  enabled: "{{ .Values.global.backendPolicy.enabled }}"
+  # Name of the Cloud Armor regional security policy (must exist)
+  securityPolicy: "{{ .Values.global.backendPolicy.securityPolicy }}"
+  # Audio and document uploads can be slow on clinical networks.
+  timeoutSec: 300
+  drainingTimeoutSec: 60
+  healthCheck:
+    checkIntervalSec: 10
+    timeoutSec: 5
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+    port: 8080
+    path: /up
+
+httpRoute:
+  enabled: "{{ .Values.global.httpRoute.enabled }}"
+  # Name of the Gateway resource to attach to
+  gatewayName: "{{ .Values.global.gateway.name }}"
+  annotations: {}
+  hostnames: []

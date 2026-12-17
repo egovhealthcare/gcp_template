@@ -4,9 +4,10 @@ locals {
   care_metrics_broker_checksum = nonsensitive(sha256(local.secret_data.CELERY_BROKER_URL))
   metabase_secret_checksum     = nonsensitive(sha256(jsonencode(local.metabase_secret_data)))
   dcm4chee_secret_checksum     = var.enable_dicom ? nonsensitive(sha256(jsonencode(local.dicom_secret_data))) : ""
+  medispeak_secret_checksum    = var.enable_medispeak ? nonsensitive(sha256(jsonencode(local.medispeak_secret_data))) : ""
 
   # External wildcard TLS: filter out domains already covered by the wildcard
-  all_domains = distinct(concat(var.web_domain_name, var.api_domain_name, var.metabase_domain_name, var.dicom_domain_name))
+  all_domains = distinct(concat(var.web_domain_name, var.api_domain_name, var.metabase_domain_name, var.dicom_domain_name, var.enable_medispeak ? var.medispeak_domain_name : []))
 
   # Domains that still need cert-manager (i.e. NOT covered by the wildcard)
   # Example: wildcard is *.example.org → "app.example.org" is covered, "dicom.other.org" is not
@@ -264,4 +265,36 @@ locals {
     for component, values in local.dcm4chee_image_values : component => values
   })
 
+  medispeak_values = {
+    image = {
+      repository = var.helm_config.medispeak.repository
+      tag        = var.helm_config.medispeak.tag
+    }
+    podAnnotations = {
+      "checksum/external-secret" = local.medispeak_secret_checksum
+    }
+    web = merge(
+      {
+        replicaCount = var.helm_config.medispeak.web_replica_count
+        strategy     = { type = var.helm_config.deployment_strategy }
+      },
+      var.helm_config.medispeak.web_resources != null ? { resources = var.helm_config.medispeak.web_resources } : {}
+    )
+    jobs = merge(
+      {
+        replicaCount = var.helm_config.medispeak.jobs_replica_count
+        strategy     = { type = var.helm_config.deployment_strategy }
+      },
+      var.helm_config.medispeak.jobs_resources != null ? { resources = var.helm_config.medispeak.jobs_resources } : {}
+    )
+    configMap = {
+      data = local.medispeak_config_data
+    }
+    httpRoute = {
+      hostnames = var.medispeak_domain_name
+    }
+    envFromSecret = var.enable_medispeak ? [
+      { name = kubernetes_secret.medispeak[0].metadata[0].name }
+    ] : []
+  }
 }

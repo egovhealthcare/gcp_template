@@ -211,6 +211,33 @@ resource "helm_release" "dcm4chee" {
   }
 }
 
+resource "helm_release" "medispeak" {
+  count       = var.enable_medispeak ? 1 : 0
+  name        = "medispeak"
+  chart       = "${path.module}/../helm_charts/medispeak"
+  namespace   = local.namespace_name
+  timeout     = 900
+  max_history = 10
+
+  values = [
+    yamlencode(merge(local.common_helm_values, local.medispeak_values, { chartHash = local.chart_hashes.medispeak })),
+  ]
+
+  depends_on = [
+    helm_release.gateway,
+    kubernetes_secret.medispeak,
+  ]
+
+  lifecycle {
+    ignore_changes = [metadata]
+
+    precondition {
+      condition     = trimspace(var.helm_config.medispeak.repository) != "" && trimspace(var.helm_config.medispeak.tag) != ""
+      error_message = "enable_medispeak requires helm_config.medispeak.repository and helm_config.medispeak.tag. Upstream medispeak/backend publishes no image; build one from its Dockerfile."
+    }
+  }
+}
+
 resource "tls_private_key" "gateway_placeholder" {
   algorithm = "RSA"
   rsa_bits  = 2048

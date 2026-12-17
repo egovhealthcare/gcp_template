@@ -19,6 +19,8 @@ web_domain_name      = ["app.example.org"]
 api_domain_name      = ["api.example.org"]
 metabase_domain_name = ["metabase.example.org"]
 dicom_domain_name    = ["dicom.example.org"]
+# Only used when enable_medispeak = true.
+medispeak_domain_name = ["medispeak.example.org"]
 
 # Set enable_dns_zone=true only if Terraform should create/manage the DNS zone.
 enable_dns_zone = false
@@ -67,6 +69,8 @@ enable_scribe         = false
 enable_jumphost       = true
 enable_celery_flower  = false
 enable_recaptcha      = false
+# medispeak/backend (docs/medispeak.md): set helm_config.medispeak, then apply KMS/ -> infra/ -> deploy/.
+enable_medispeak = false
 
 # reCAPTCHA. The key is always provisioned by infra/; enable_recaptcha only controls
 # whether the site/secret keys are injected into the CARE backend secret.
@@ -149,6 +153,20 @@ helm_config = {
     # repository = "ghcr.io/egovhealthcare/care-metrics-exporter"
     # tag        = "8ab2445d7cf88e6f335f1d951062c1b6f9df9a3d"
   }
+  # medispeak/backend: pin an immutable image tag.
+  # medispeak = {
+  #   repository         = "ghcr.io/example-org/medispeak-backend"
+  #   tag                = "982e1bb"
+  #   web_replica_count  = 1 # rate-limit counters are per process; keep at 1
+  #   jobs_replica_count = 1
+  #   job_concurrency    = 1
+  #   # Override only with complete blocks.
+  #   jobs_resources = {
+  #     requests = { cpu = "100m", memory = "1Gi" }
+  #     limits   = { cpu = null, memory = "1536Mi" }
+  #   }
+  #   additional_env = { RAILS_LOG_LEVEL = "info" }
+  # }
   # Override only the DICOM images that differ from the chart defaults.
   # dcm4chee = {
   #   ohif      = { repository = "ghcr.io/egovhealthcare/radiology-ohif", tag = "v3.14.2" }
@@ -170,6 +188,13 @@ metabase_encryption_secret_key_override = null
 additional_secrets = {
   EXAMPLE_API_KEY = "CHANGE_ME"
 }
+
+# medispeak extras: SEED_ADMIN_EMAIL (password comes from KMS/); provider keys send data out of region.
+# medispeak_additional_secrets = {
+#   SEED_ADMIN_EMAIL    = "medispeak-admin@example.org"
+#   GEMINI_API_KEY      = "CHANGE_ME"
+#   OPENAI_ACCESS_TOKEN = "CHANGE_ME"
+# }
 
 # Extra non-secret config injected into ConfigMaps.
 additional_config_map_data = {

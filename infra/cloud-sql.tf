@@ -22,6 +22,14 @@ resource "random_password" "dicom_database_password" {
   }
 }
 
+resource "random_password" "medispeak_database_password" {
+  length  = 20
+  special = false
+  lifecycle {
+    ignore_changes = [override_special]
+  }
+}
+
 resource "google_compute_global_address" "cloudsql_private_ip" {
   name          = local.cloudsql_private_ip_name
   purpose       = "VPC_PEERING"
@@ -134,7 +142,7 @@ module "cloudsql" {
   user_name     = "${var.app}_${var.environment}_user"
   user_password = random_password.database_master.result
 
-  additional_databases = [
+  additional_databases = concat([
     {
       name      = "${var.app}_${var.environment}_user"
       charset   = "UTF8"
@@ -145,12 +153,24 @@ module "cloudsql" {
       charset   = "UTF8"
       collation = "en_US.UTF8"
     },
-  ]
+    # medispeak primary/cache/queue/cable; created regardless of the flag so disabling never drops them.
+    ], [
+    for suffix in ["", "_cache", "_queue", "_cable"] : {
+      name      = "${local.medispeak_database_name}${suffix}"
+      charset   = "UTF8"
+      collation = "en_US.UTF8"
+    }
+  ])
 
   additional_users = [
     {
       name            = "dicom_${var.environment}_user"
       password        = random_password.dicom_database_password.result
+      random_password = false
+    },
+    {
+      name            = local.medispeak_database_user
+      password        = random_password.medispeak_database_password.result
       random_password = false
     },
   ]
