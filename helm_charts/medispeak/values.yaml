@@ -99,10 +99,10 @@ registry:
   port: "5000"  # Leave empty for default port, or specify port number
 
 image:
-  # Upstream publishes no image; build one from medispeak/backend's Dockerfile.
-  repository: ""
+  # Published from medispeak/backend's Dockerfile.prod on every push to main.
+  repository: ghcr.io/medispeak/backend
   pullPolicy: IfNotPresent
-  tag: ""
+  tag: latest-11
 
 imagePullSecrets: []
 nameOverride: ""

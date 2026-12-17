@@ -233,7 +233,7 @@ resource "helm_release" "medispeak" {
 
     precondition {
       condition     = trimspace(var.helm_config.medispeak.repository) != "" && trimspace(var.helm_config.medispeak.tag) != ""
-      error_message = "enable_medispeak requires helm_config.medispeak.repository and helm_config.medispeak.tag. Upstream medispeak/backend publishes no image; build one from its Dockerfile."
+      error_message = "helm_config.medispeak.repository and helm_config.medispeak.tag must not be empty. Omit them to use the default ghcr.io/medispeak/backend image."
     }
   }
 }

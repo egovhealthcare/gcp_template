@@ -308,10 +308,10 @@ variable "helm_config" {
       log_level  = optional(string, "INFO")
     }), {})
     dcm4chee = optional(map(map(string)), {})
-    # medispeak/backend image: ghcr.io/medispeak/backend, pinned to a latest-<n> tag.
+    # medispeak/backend image; the default tag is the one running on teleicu staging.
     medispeak = optional(object({
-      repository         = optional(string, "")
-      tag                = optional(string, "")
+      repository         = optional(string, "ghcr.io/medispeak/backend")
+      tag                = optional(string, "latest-11")
       web_replica_count  = optional(number, 1)
       jobs_replica_count = optional(number, 1)
       job_concurrency    = optional(number, 1)
