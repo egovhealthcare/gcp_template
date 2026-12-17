@@ -1,13 +1,9 @@
-locals {
-  medispeak_sa_name = coalesce(var.medispeak_sa_name, "medispeak")
-}
-
 # One SA for medispeak: objectUser on its bucket (HMAC key) and aiplatform.user (JSON key).
 resource "google_service_account" "medispeak" {
   count = var.enable_medispeak ? 1 : 0
 
   project      = var.project_id
-  account_id   = local.medispeak_sa_name
+  account_id   = "medispeak"
   display_name = "medispeak (${var.environment})"
   description  = "medispeak/backend: its own Active Storage bucket and Vertex AI (ASR, structuring, OCR)"
 }

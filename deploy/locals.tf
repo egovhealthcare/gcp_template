@@ -200,9 +200,7 @@ locals {
     # Vertex AI in this project and region, so model calls stay in-region.
     VERTEX_AI_PROJECT  = var.project_id
     VERTEX_AI_LOCATION = var.region
-    }, var.helm_config.medispeak.ffmpeg_bin != null ? {
-    FFMPEG_BIN = var.helm_config.medispeak.ffmpeg_bin
-  } : {}, var.helm_config.medispeak.additional_env) : {}
+  }, var.helm_config.medispeak.additional_env) : {}
 
   # DICOM secret data (only evaluated when enable_dicom = true)
   dicom_secret_data = var.enable_dicom ? {

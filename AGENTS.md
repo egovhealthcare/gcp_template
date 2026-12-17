@@ -87,7 +87,7 @@ The root `variables.tf` is symlinked into each module directory. Do not create s
 
 The following optional variables override auto-derived resource names. All default to `null`:
 
-`cluster_name`, `namespace_name`, `vpc_network_name`, `database_subnet_name`, `gke_subnet_name`, `pods_range_name`, `services_range_name`, `gateway_ip_name`, `legacy_ingress_ip_name`, `legacy_fe_ip_name`, `cloudsql_private_ip_name`, `nat_ip_address_name`, `proxy_only_subnet_name`, `scribe_sa_name`, `medispeak_sa_name`, `wif_sa_name`
+`cluster_name`, `namespace_name`, `vpc_network_name`, `database_subnet_name`, `gke_subnet_name`, `pods_range_name`, `services_range_name`, `gateway_ip_name`, `legacy_ingress_ip_name`, `legacy_fe_ip_name`, `cloudsql_private_ip_name`, `nat_ip_address_name`, `proxy_only_subnet_name`, `scribe_sa_name`, `wif_sa_name`
 
 > GCP subnet, network, cluster, and static IP names are immutable. Set any override you need **before** the first apply.
 
@@ -248,7 +248,7 @@ Valid GCP credentials with cluster access are required.
 - `additional_plugs` is a top-level string tfvar (JSON-encoded array) that is overwritten by the deploy pipeline from each env's `build/care/care.env` `ADDITIONAL_PLUGS` line on every run. It is injected into the backend ConfigMap as `ADDITIONAL_PLUGS`. Edit it in the deploy-states repo, not in the tfvars secret. Do not also set `ADDITIONAL_PLUGS` inside `additional_config_map_data` — that would override the top-level value. Do not nest it under `additional_config_map_data` either; `hcledit` cannot patch nested keys.
 - `external_tls_cert` and `external_tls_key` must both be set or both null.
 - `enable_dicom` requires `dicom_domain_name` to be non-empty.
-- `enable_medispeak` requires `medispeak_domain_name` and `helm_config.medispeak.repository`/`tag` (upstream publishes no image). Apply `KMS/` → `infra/` → `deploy/` after enabling; the `kubernetes_secret.medispeak` precondition fails otherwise.
+- `enable_medispeak` requires `medispeak_domain_name` and `helm_config.medispeak.repository`/`tag` (`ghcr.io/medispeak/backend`, pinned to a `latest-<n>` tag). Apply `KMS/` → `infra/` → `deploy/` after enabling; the `kubernetes_secret.medispeak` precondition fails otherwise.
 - Never replace the `random_password.medispeak_ar_encryption_*` resources in `KMS/`: they decrypt the provider API keys stored in the medispeak database. They carry `prevent_destroy`.
 - Keep `helm_config.medispeak.web_replica_count` at 1 unless rate limits are re-budgeted: medispeak's rack-attack counters live in an in-process cache, so N replicas allow N × the per-account rpm.
 - `service_account_email` must match `*.gserviceaccount.com`.

@@ -155,8 +155,8 @@ helm_config = {
   }
   # medispeak/backend: pin an immutable image tag.
   # medispeak = {
-  #   repository         = "ghcr.io/example-org/medispeak-backend"
-  #   tag                = "982e1bb"
+  #   repository         = "ghcr.io/medispeak/backend"
+  #   tag                = "latest-11"
   #   web_replica_count  = 1 # rate-limit counters are per process; keep at 1
   #   jobs_replica_count = 1
   #   job_concurrency    = 1

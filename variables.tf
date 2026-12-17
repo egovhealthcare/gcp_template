@@ -308,7 +308,7 @@ variable "helm_config" {
       log_level  = optional(string, "INFO")
     }), {})
     dcm4chee = optional(map(map(string)), {})
-    # medispeak/backend image (upstream publishes none).
+    # medispeak/backend image: ghcr.io/medispeak/backend, pinned to a latest-<n> tag.
     medispeak = optional(object({
       repository         = optional(string, "")
       tag                = optional(string, "")
@@ -317,7 +317,6 @@ variable "helm_config" {
       job_concurrency    = optional(number, 1)
       web_resources      = optional(any)
       jobs_resources     = optional(any)
-      ffmpeg_bin         = optional(string)
       # Non-secret env for the medispeak ConfigMap; secrets go in medispeak_additional_secrets.
       additional_env = optional(map(string), {})
     }), {})
@@ -572,12 +571,6 @@ variable "enable_scribe" {
 
 variable "scribe_sa_name" {
   description = "Override for the Scribe Vertex AI service account ID. Defaults to gemini-scribe."
-  type        = string
-  default     = null
-}
-
-variable "medispeak_sa_name" {
-  description = "Override for the medispeak service account ID (its bucket's HMAC key and Vertex AI). Defaults to medispeak."
   type        = string
   default     = null
 }
