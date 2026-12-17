@@ -214,6 +214,23 @@ variable "enable_dicom" {
   }
 }
 
+variable "medispeak_domain_name" {
+  description = "Medispeak API domains (served through the shared Gateway when enable_medispeak is true)"
+  type        = list(string)
+  default     = []
+}
+
+variable "enable_medispeak" {
+  description = "Deploy the medispeak/backend scribe API (Rails web + Solid Queue worker, its bucket and Helm release). Its databases, KMS key and secrets are provisioned regardless so turning this off never drops data."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = var.enable_medispeak == false || length(var.medispeak_domain_name) > 0
+    error_message = "medispeak_domain_name must contain at least one domain when enable_medispeak is true."
+  }
+}
+
 variable "enable_legacy_ingress" {
   description = "Enable legacy global ingress resources"
   type        = bool
@@ -291,6 +308,18 @@ variable "helm_config" {
       log_level  = optional(string, "INFO")
     }), {})
     dcm4chee = optional(map(map(string)), {})
+    # medispeak/backend image; the default tag is the one running on teleicu staging.
+    medispeak = optional(object({
+      repository         = optional(string, "ghcr.io/medispeak/backend")
+      tag                = optional(string, "latest-11")
+      web_replica_count  = optional(number, 1)
+      jobs_replica_count = optional(number, 1)
+      job_concurrency    = optional(number, 1)
+      web_resources      = optional(any)
+      jobs_resources     = optional(any)
+      # Non-secret env for the medispeak ConfigMap; secrets go in medispeak_additional_secrets.
+      additional_env = optional(map(string), {})
+    }), {})
   })
 
   validation {
@@ -313,6 +342,9 @@ variable "helm_config" {
         var.helm_config.care_frontend.replica_count,
         var.helm_config.metabase.replica_count,
         var.helm_config.redis.replica_count,
+        var.helm_config.medispeak.web_replica_count,
+        var.helm_config.medispeak.jobs_replica_count,
+        var.helm_config.medispeak.job_concurrency,
       ] : count >= 0 && floor(count) == count if count != null
     ])
     error_message = "All Helm replica counts must be non-negative integers."
@@ -348,6 +380,8 @@ variable "helm_config" {
         var.helm_config.care_frontend.resources,
         var.helm_config.metabase.resources,
         var.helm_config.redis.resources,
+        var.helm_config.medispeak.web_resources,
+        var.helm_config.medispeak.jobs_resources,
         ] : resources == null || (
         can(keys(resources)) &&
         length(setsubtract(keys(resources), ["requests", "limits"])) == 0 &&
@@ -415,6 +449,13 @@ variable "monitoring_notification_emails" {
 
 variable "additional_secrets" {
   description = "Additional key/value entries for Kubernetes Secret"
+  type        = map(string)
+  sensitive   = true
+  default     = {}
+}
+
+variable "medispeak_additional_secrets" {
+  description = "Extra entries for the medispeak Kubernetes Secret, e.g. SEED_ADMIN_EMAIL (admin seeded on first boot; its password comes from KMS/), GEMINI_API_KEY, OPENAI_ACCESS_TOKEN, ANTHROPIC_API_KEY, OPENROUTER_API_KEY, AZURE_FOUNDRY_API_KEY. Entries override the generated values. Only used when enable_medispeak is true."
   type        = map(string)
   sensitive   = true
   default     = {}

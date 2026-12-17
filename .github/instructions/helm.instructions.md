@@ -16,7 +16,7 @@ Each chart under `helm_charts/` contains:
 | `templates/_helpers.tpl` | Shared naming and label helpers |
 | `templates/*.yaml` | Workload, service, and routing templates |
 
-Current charts: `gateway`, `redis`, `metabase`, `care_be`, `care_fe`, `dcm4chee`, `care_metrics_exporter`.
+Current charts: `gateway`, `redis`, `metabase`, `care_be`, `care_fe`, `dcm4chee`, `care_metrics_exporter`, `medispeak`.
 
 ## Common Helpers
 

@@ -11,7 +11,7 @@ Modules must be applied in the following order:
 | Order | Module | Purpose |
 |-------|--------|---------|
 | 1 | `pre-infra/` | Project bootstrap: API enablement, optional DNS zone |
-| 2 | `KMS/` | Key ring, encryption keys, and application secrets (`django_secret_key`, `django_admin_password`, `metabase_encryption_secret_key` via `random_password`) |
+| 2 | `KMS/` | Key ring, encryption keys, and application secrets (`django_secret_key`, `django_admin_password`, `metabase_encryption_secret_key`, and the medispeak `SECRET_KEY_BASE` / Active Record Encryption keys / seeded admin password via `random_password`) |
 | 3 | `infra/` | VPC, GKE, Cloud SQL, GCS buckets, Cloud Armor, GitHub WIF |
 | 4 | `deploy/` | Kubernetes namespace, secrets, Helm releases |
 
@@ -107,6 +107,7 @@ Boolean variables control optional infrastructure with `count` or `for_each`:
 | `enable_scribe` | Vertex AI scribe service account and exported key |
 | `enable_local_cors` | Adds `http://localhost:4000` to the backend CORS allowlist |
 | `enable_celery_flower` | Celery Flower deployment, internal-only ClusterIP Service and a Managed Prometheus `PodMonitoring` on `/metrics` in the `care_be` chart, plus a `google_monitoring_dashboard` of Flower's worker/task metrics in `deploy/celery-flower-monitoring.tf` (defaults to `false`). Replicas, port and resources are fixed in the chart, not exposed as tfvars |
+| `enable_medispeak` | medispeak/backend scribe API: CMEK bucket in `infra/gcs.tf`, a dedicated `medispeak-<env>` SA in `infra/medispeak-sa.tf` (objectUser on the medispeak bucket only + `aiplatform.user`; its HMAC key is the `MINIO_*` storage creds and its JSON key is `VERTEX_AI_CREDENTIALS`, with `VERTEX_AI_PROJECT`/`VERTEX_AI_LOCATION` = project/region), `medispeak-secret` and the `medispeak` chart (Rails web, which runs `db:prepare` on start through the image entrypoint, + Solid Queue worker; an optional `migrationJob` hook is off by default, like `care_be`) in `deploy/`. Its 4 databases, user, `medispeak-key` and secrets are created for every environment regardless of the flag. Full dependency map: [docs/medispeak.md](docs/medispeak.md) |
 
 ### reCAPTCHA
 
@@ -133,7 +134,7 @@ The `deploy/` module additionally requires: `kubernetes ~> 2.0`, `helm ~> 2.0`, 
 
 Helm values are defined as locals in `deploy/helm-values.tf` and passed directly to `helm_release` resources in `deploy/helm.tf` via `yamlencode()`. Chart-specific values are merged with `common_helm_values` (defined in `deploy/locals.tf`) at release time. File-based value generation under `deploy/generated_values/` is currently disabled.
 
-Local charts: `gateway`, `redis`, `metabase`, `care_be`, `care_fe`, `dcm4chee`, `care_metrics_exporter`.
+Local charts: `gateway`, `redis`, `metabase`, `care_be`, `care_fe`, `dcm4chee`, `care_metrics_exporter`, `medispeak`.
 
 Additionally, `cert-manager` (`v1.19.4` from `https://charts.jetstack.io`) is installed as a hard dependency for TLS and Gateway API integration. The Gateway Helm release depends on cert-manager being ready.
 
@@ -199,7 +200,7 @@ Chart hashes (`local.chart_hashes`) skip dotfiles and dot-directories except `.h
 
 ### Helm Charts
 
-Charts are located under `helm_charts/`. Refer to [.github/instructions/helm.instructions.md](.github/instructions/helm.instructions.md) for detailed conventions. All charts share an identical `_helpers.tpl` pattern for naming, labels, and service account helpers. `care_be` also defines `care-be.image` and `care-be.envBlocks`, which every backend workload (API, worker, beat, Flower, migration job) uses. Put image or env/envFrom changes there instead of in individual templates.
+Charts are located under `helm_charts/`. Refer to [.github/instructions/helm.instructions.md](.github/instructions/helm.instructions.md) for detailed conventions. All charts share an identical `_helpers.tpl` pattern for naming, labels, and service account helpers. `care_be` also defines `care-be.image` and `care-be.envBlocks`, which every backend workload (API, worker, beat, Flower, migration job) uses. `medispeak` defines the same two helpers (`medispeak.image`, `medispeak.envBlocks`) for its web, jobs and migration workloads. Put image or env/envFrom changes there instead of in individual templates.
 
 ## Infrastructure Components
 
@@ -217,13 +218,14 @@ Charts are located under `helm_charts/`. Refer to [.github/instructions/helm.ins
 ```
 infra/ (DB passwords, HMAC keys, reCAPTCHA keys) ──┐
                                                     ├──→ deploy/locals.tf (secret maps) ──→ kubernetes_secret ──→ Pods
-KMS/ (Django secrets, Metabase key) ────────────────┘
+KMS/ (Django secrets, Metabase key, medispeak keys) ┘
 ```
 
 Three secret maps in `deploy/locals.tf`:
 - `secret_data` — CARE backend (DB creds, GCS keys, Redis URL, Django secrets, JWKS) + `var.additional_secrets` + reCAPTCHA keys when `enable_recaptcha`
 - `metabase_secret_data` — Metabase DB connection + encryption key
 - `dicom_secret_data` — DICOM DB + LDAP + GCS (conditional on `enable_dicom`)
+- `medispeak_secret_data` — medispeak DB URLs (primary/cache/queue/cable), `SECRET_KEY_BASE`, AR encryption keys, `SEED_ADMIN_PASSWORD` (the email, `SEED_ADMIN_EMAIL`, is set by hand in `medispeak_additional_secrets`), the `medispeak-<env>` SA's HMAC key and JSON key (`VERTEX_AI_CREDENTIALS`) + `var.medispeak_additional_secrets` (conditional on `enable_medispeak`). Non-secret config is `medispeak_config_data`, rendered into the chart ConfigMap
 
 The deploy module also generates `random_password.ldap_admin_password` for the dcm4chee LDAP stack.
 
@@ -246,6 +248,9 @@ Valid GCP credentials with cluster access are required.
 - `additional_plugs` is a top-level string tfvar (JSON-encoded array) that is overwritten by the deploy pipeline from each env's `build/care/care.env` `ADDITIONAL_PLUGS` line on every run. It is injected into the backend ConfigMap as `ADDITIONAL_PLUGS`. Edit it in the deploy-states repo, not in the tfvars secret. Do not also set `ADDITIONAL_PLUGS` inside `additional_config_map_data` — that would override the top-level value. Do not nest it under `additional_config_map_data` either; `hcledit` cannot patch nested keys.
 - `external_tls_cert` and `external_tls_key` must both be set or both null.
 - `enable_dicom` requires `dicom_domain_name` to be non-empty.
+- `enable_medispeak` requires `medispeak_domain_name`. `helm_config.medispeak.repository`/`tag` default to `ghcr.io/medispeak/backend:latest-11`; override with another `latest-<n>` tag, never `latest`. Apply `KMS/` → `infra/` → `deploy/` after enabling; the `kubernetes_secret.medispeak` precondition fails otherwise.
+- Never replace the `random_password.medispeak_ar_encryption_*` resources in `KMS/`: they decrypt the provider API keys stored in the medispeak database. They carry `prevent_destroy`.
+- Keep `helm_config.medispeak.web_replica_count` at 1 unless rate limits are re-budgeted: medispeak's rack-attack counters live in an in-process cache, so N replicas allow N × the per-account rpm.
 - `service_account_email` must match `*.gserviceaccount.com`.
 - Changing the hardcoded `integration_type` in `infra/recaptcha.tf` replaces the key, so the site key changes and the frontend build must be updated.
 - `data.http.recaptcha_legacy_secret` only runs when `enable_recaptcha` is set. It needs `roles/recaptchaenterprise.admin` on the applying principal, and re-runs on every `infra/` plan.

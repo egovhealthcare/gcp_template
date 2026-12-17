@@ -39,6 +39,25 @@ resource "kubernetes_secret" "dcm4chee" {
   depends_on = [kubernetes_namespace.care_namespace]
 }
 
+resource "kubernetes_secret" "medispeak" {
+  count = var.enable_medispeak ? 1 : 0
+  metadata {
+    name      = "medispeak-secret"
+    namespace = local.namespace_name
+    labels    = local.common_labels
+  }
+  type       = "Opaque"
+  data       = { for k, v in local.medispeak_secret_data : k => v }
+  depends_on = [kubernetes_namespace.care_namespace]
+
+  lifecycle {
+    precondition {
+      condition     = try(data.terraform_remote_state.keys.outputs.medispeak_ar_encryption_primary_key, null) != null && try(data.terraform_remote_state.keys.outputs.medispeak_admin_password, null) != null && try(data.terraform_remote_state.infra.outputs.medispeak_bucket_name, null) != null && try(data.terraform_remote_state.infra.outputs.medispeak_sa_key_b64, null) != null && try(data.terraform_remote_state.infra.outputs.medispeak_gcs_access_key, null) != null
+      error_message = "enable_medispeak is set but the KMS/infra states do not have the medispeak outputs yet. Apply KMS/ and then infra/ with the same tfvars first."
+    }
+  }
+}
+
 resource "kubernetes_secret" "external_tls" {
   count = var.external_tls_cert != null ? 1 : 0
 

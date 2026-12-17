@@ -25,7 +25,7 @@ locals {
   )
 
   chart_hashes = {
-    for name in ["gateway", "redis", "metabase", "care_be", "care_fe", "dcm4chee", "care_metrics_exporter"] :
+    for name in ["gateway", "redis", "metabase", "care_be", "care_fe", "dcm4chee", "care_metrics_exporter", "medispeak"] :
     name => sha1(join("", [
       # Skip dotfiles/dot-dirs (.terragrunt-source-manifest, .DS_Store, .*.swp)
       # so the hash only depends on tracked chart files; keep .helmignore.
@@ -161,6 +161,46 @@ locals {
   enable_legacy_ingress  = var.enable_legacy_ingress
   legacy_ingress_ip_name = coalesce(var.legacy_ingress_ip_name, "care-pip")
   legacy_fe_ip_name      = coalesce(var.legacy_fe_ip_name, "care-fe")
+
+  # medispeak: <NAME>_DATABASE_URL overrides the database names hardcoded in its database.yml.
+  medispeak_database_urls = var.enable_medispeak ? {
+    for name, suffix in { DATABASE_URL = "", CACHE_DATABASE_URL = "_cache", QUEUE_DATABASE_URL = "_queue", CABLE_DATABASE_URL = "_cable" } :
+    name => "postgresql://${data.terraform_remote_state.infra.outputs.medispeak_database_user}:${data.terraform_remote_state.infra.outputs.medispeak_database_password}@${data.terraform_remote_state.infra.outputs.instance_address}:5432/${data.terraform_remote_state.infra.outputs.medispeak_database_name}${suffix}"
+  } : {}
+
+  medispeak_secret_data = var.enable_medispeak ? merge(local.medispeak_database_urls, {
+    DB_HOST                           = data.terraform_remote_state.infra.outputs.instance_address
+    DB_PORT                           = "5432"
+    DB_USERNAME                       = data.terraform_remote_state.infra.outputs.medispeak_database_user
+    DB_PASSWORD                       = data.terraform_remote_state.infra.outputs.medispeak_database_password
+    SECRET_KEY_BASE                   = data.terraform_remote_state.keys.outputs.medispeak_secret_key_base
+    AR_ENCRYPTION_PRIMARY_KEY         = data.terraform_remote_state.keys.outputs.medispeak_ar_encryption_primary_key
+    AR_ENCRYPTION_DETERMINISTIC_KEY   = data.terraform_remote_state.keys.outputs.medispeak_ar_encryption_deterministic_key
+    AR_ENCRYPTION_KEY_DERIVATION_SALT = data.terraform_remote_state.keys.outputs.medispeak_ar_encryption_key_derivation_salt
+    # Seeded admin password; SEED_ADMIN_EMAIL comes from var.medispeak_additional_secrets.
+    SEED_ADMIN_PASSWORD = data.terraform_remote_state.keys.outputs.medispeak_admin_password
+    # HMAC key of the medispeak SA (its bucket only), for the S3-compatible "minio" service.
+    MINIO_ACCESS_KEY_ID     = data.terraform_remote_state.infra.outputs.medispeak_gcs_access_key
+    MINIO_SECRET_ACCESS_KEY = data.terraform_remote_state.infra.outputs.medispeak_gcs_secret_key
+    # Used by the vertex_ai provider when its api_key is blank (medispeak/backend#102).
+    VERTEX_AI_CREDENTIALS = data.terraform_remote_state.infra.outputs.medispeak_sa_key_b64
+  }, var.medispeak_additional_secrets) : {}
+
+  medispeak_config_data = var.enable_medispeak ? merge({
+    RAILS_ENV       = "production"
+    RAILS_LOG_LEVEL = "info"
+    STORAGE_SERVICE = "minio"
+    MINIO_ENDPOINT  = "https://storage.googleapis.com"
+    MINIO_BUCKET    = data.terraform_remote_state.infra.outputs.medispeak_bucket_name
+    MINIO_REGION    = var.region
+    # aws-sdk-s3 >= 1.178 sends CRC checksums that GCS rejects.
+    AWS_REQUEST_CHECKSUM_CALCULATION = "when_required"
+    AWS_RESPONSE_CHECKSUM_VALIDATION = "when_required"
+    JOB_CONCURRENCY                  = tostring(var.helm_config.medispeak.job_concurrency)
+    # Vertex AI in this project and region, so model calls stay in-region.
+    VERTEX_AI_PROJECT  = var.project_id
+    VERTEX_AI_LOCATION = var.region
+  }, var.helm_config.medispeak.additional_env) : {}
 
   # DICOM secret data (only evaluated when enable_dicom = true)
   dicom_secret_data = var.enable_dicom ? {

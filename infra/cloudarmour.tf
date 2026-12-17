@@ -87,3 +87,31 @@ resource "google_compute_region_security_policy_rule" "owasp" {
     expr { expression = "evaluatePreconfiguredWaf('${each.value.rule}', {'sensitivity': 1})" }
   }
 }
+
+# Devise has no lockout: rate-limit medispeak's /users/* POSTs per IP. After the geo/OWASP
+# rules because an allowed request ends evaluation.
+resource "google_compute_region_security_policy_rule" "medispeak_auth_rate_limit" {
+  count           = var.enable_cloud_armor && var.enable_medispeak ? 1 : 0
+  provider        = google-beta
+  project         = var.project_id
+  region          = var.region
+  security_policy = google_compute_region_security_policy.care[0].name
+  action          = "throttle"
+  priority        = 1100
+  description     = "Rate-limit medispeak sign-in, sign-up and password reset per IP"
+
+  match {
+    expr { expression = "request.method == 'POST' && request.path.startsWith('/users/')" }
+  }
+
+  rate_limit_options {
+    conform_action = "allow"
+    exceed_action  = "deny(429)"
+    enforce_on_key = "IP"
+
+    rate_limit_threshold {
+      count        = 10
+      interval_sec = 60
+    }
+  }
+}

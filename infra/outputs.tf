@@ -86,6 +86,24 @@ output "dicom_database_password" {
   sensitive   = true
 }
 
+# medispeak databases (all four live on the primary instance)
+
+output "medispeak_database_name" {
+  description = "Base name of the medispeak databases (suffixes: none, _cache, _queue, _cable)"
+  value       = local.medispeak_database_name
+}
+
+output "medispeak_database_user" {
+  description = "Username for the medispeak databases"
+  value       = local.medispeak_database_user
+}
+
+output "medispeak_database_password" {
+  description = "Password for the medispeak database user"
+  value       = random_password.medispeak_database_password.result
+  sensitive   = true
+}
+
 # --- GCS Outputs ---
 
 output "writer_service_account_email" {
@@ -106,6 +124,28 @@ output "facility_bucket_name" {
 output "dicom_bucket_name" {
   description = "The name of the DICOM bucket"
   value       = module.dicom_bucket.name
+}
+
+output "medispeak_bucket_name" {
+  description = "The name of the medispeak Active Storage bucket (null when enable_medispeak is false)"
+  value       = try(module.medispeak_bucket[0].name, null)
+}
+
+output "medispeak_sa_key_b64" {
+  description = "Base64-encoded JSON key of the medispeak SA, used by its Vertex AI provider (null when enable_medispeak is false)"
+  value       = try(google_service_account_key.medispeak[0].private_key, null)
+  sensitive   = true
+}
+
+output "medispeak_gcs_access_key" {
+  description = "HMAC access ID of the medispeak SA; it can only reach the medispeak bucket (null when enable_medispeak is false)"
+  value       = try(google_storage_hmac_key.medispeak[0].access_id, null)
+}
+
+output "medispeak_gcs_secret_key" {
+  description = "HMAC secret of the medispeak SA (null when enable_medispeak is false)"
+  value       = try(google_storage_hmac_key.medispeak[0].secret, null)
+  sensitive   = true
 }
 
 output "gcs_access_key" {

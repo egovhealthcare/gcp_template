@@ -1,0 +1,6 @@
+apiVersion: v2
+name: medispeak
+description: medispeak/backend scribe API (Rails web + Solid Queue worker)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
