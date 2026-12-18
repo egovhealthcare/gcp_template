@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "medispeak.fullname" . }}
+  labels:
+    {{- include "medispeak.labels" . | nindent 4 }}
+  annotations:
+    cloud.google.com/neg: '{"exposed_ports":{"{{ .Values.web.service.port }}":{}}}'
+    {{- if .Values.web.service.annotations }}
+    {{- toYaml .Values.web.service.annotations | nindent 4 }}
+    {{- end }}
+spec:
+  type: {{ .Values.web.service.type }}
+  ports:
+    - port: {{ .Values.web.service.port }}
+      targetPort: {{ .Values.web.service.targetPort }}
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "medispeak.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: web

@@ -178,3 +178,46 @@ resource "google_storage_bucket_iam_member" "public_facility" {
   role   = "roles/storage.objectViewer"
   member = "allUsers"
 }
+
+# --- medispeak Active Storage bucket (PHI), reached via the medispeak SA's HMAC key ---
+# Only the GCS service agent needs the CMEK key; the SA sends no encryption headers.
+resource "google_kms_crypto_key_iam_member" "storage_sa_medispeak" {
+  count = var.enable_medispeak ? 1 : 0
+
+  crypto_key_id = local.medispeak_kms_key_id
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:service-${var.project_number}@gs-project-accounts.iam.gserviceaccount.com"
+}
+
+module "medispeak_bucket" {
+  count = var.enable_medispeak ? 1 : 0
+
+  source     = "terraform-google-modules/cloud-storage/google"
+  version    = "~> 10.0"
+  project_id = var.project_id
+  location   = var.region
+  names      = [local.medispeak_bucket_name]
+
+  depends_on = [google_kms_crypto_key_iam_member.storage_sa_medispeak]
+  labels = merge(
+    local.tags,
+    {
+      billing = "medispeak-bucket"
+    }
+  )
+  bucket_policy_only = {
+    (local.medispeak_bucket_name) = true
+  }
+  public_access_prevention = "enforced"
+  encryption_key_names = {
+    (local.medispeak_bucket_name) = local.medispeak_kms_key_id
+  }
+}
+
+resource "google_storage_bucket_iam_member" "medispeak_bucket_object_user" {
+  count = var.enable_medispeak ? 1 : 0
+
+  bucket = module.medispeak_bucket[0].name
+  role   = "roles/storage.objectUser"
+  member = "serviceAccount:${google_service_account.medispeak[0].email}"
+}

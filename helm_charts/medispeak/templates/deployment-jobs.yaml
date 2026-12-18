@@ -1,0 +1,68 @@
+{{- if .Values.jobs.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "medispeak.fullname" . }}-jobs
+  labels:
+    {{- include "medispeak.labels" . | nindent 4 }}
+    app.kubernetes.io/component: jobs
+spec:
+  strategy:
+    {{- toYaml (.Values.jobs.strategy | default (dict "type" "RollingUpdate")) | nindent 4 }}
+  replicas: {{ .Values.jobs.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "medispeak.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: jobs
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with .Values.jobs.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "medispeak.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: jobs
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "medispeak.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken }}
+      terminationGracePeriodSeconds: {{ .Values.jobs.terminationGracePeriodSeconds | default 60 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}-jobs
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: {{ include "medispeak.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.jobs.args }}
+          args:
+            {{- toYaml .Values.jobs.args | nindent 12 }}
+          {{- end }}
+          {{- with include "medispeak.envBlocks" . | trim }}{{ . | nindent 10 }}{{ end }}
+          {{- if .Values.jobs.resources }}
+          resources:
+            {{- toYaml .Values.jobs.resources | nindent 12 }}
+          {{- end }}
+      {{- with .Values.jobs.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.jobs.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.jobs.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
