@@ -89,7 +89,7 @@ locals {
     AWS_REQUEST_CHECKSUM_CALCULATION              = "when_required"
     SNOWSTORM_DEPLOYMENT_URL                      = var.snowstorm_deployment_url
     MAINTAIN_PATIENT_PHONE_NUMBER_IDENTIFIER      = "True"
-    MAX_ACTIVE_ENCOUNTERS_PER_PATIENT_IN_FACILITY = "1"
+    MAX_ACTIVE_ENCOUNTERS_PER_PATIENT_IN_FACILITY = "3"
     ADDITIONAL_PLUGS                              = var.additional_plugs
     AUDIT_LOG_ENABLED                             = "True"
     }, var.enable_scribe ? {
