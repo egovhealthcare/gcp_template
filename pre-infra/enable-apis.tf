@@ -29,7 +29,7 @@ module "project_services" {
     var.enable_github_wif ? [
       "iamcredentials.googleapis.com",
     ] : [],
-    var.enable_scribe ? [
+    var.enable_scribe || var.enable_medispeak ? [
       "aiplatform.googleapis.com",
     ] : [],
     var.tls_certificate_issuer == "google" ? [
